@@ -1,42 +1,36 @@
-import { cn } from "@/lib/utils";
-import { CheckCircle2 } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Lightbulb } from "lucide-react";
 
-interface TopSkill {
+interface Skill {
   name: string;
-  level: number;
-  verified: boolean;
+  level: string;
 }
 
-interface TopSkillsCardProps {
-  skills: TopSkill[];
-  className?: string;
-}
-
-export function TopSkillsCard({ skills, className }: TopSkillsCardProps) {
+export function TopSkillsCard({ skills, className }: { skills: Skill[], className?: string }) {
   return (
-    <div className={cn("bento-card", className)}>
-      <h3 className="text-lg font-semibold text-foreground mb-4">Top Skills</h3>
-      <div className="space-y-4">
-        {skills.map((skill, index) => (
-          <div key={skill.name} className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-foreground">{skill.name}</span>
-                {skill.verified && (
-                  <CheckCircle2 className="w-4 h-4 text-success" />
-                )}
+    <Card className={className}>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Lightbulb className="w-5 h-5 text-cyan-500" />
+          Top Skills
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-4">
+          {skills.length > 0 ? (
+            skills.map((skill, index) => (
+              <div key={index} className="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100">
+                <span className="font-medium text-slate-700">{skill.name}</span>
+                <span className="text-xs font-semibold px-2 py-1 rounded bg-cyan-100 text-cyan-700">
+                  {skill.level}
+                </span>
               </div>
-              <span className="text-sm text-muted-foreground">{skill.level}%</span>
-            </div>
-            <div className="h-2 bg-secondary rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-gradient-accent rounded-full transition-all duration-500"
-                style={{ width: `${skill.level}%` }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
+            ))
+          ) : (
+            <p className="text-sm text-muted-foreground text-center py-4">No skills detected yet.</p>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   );
 }

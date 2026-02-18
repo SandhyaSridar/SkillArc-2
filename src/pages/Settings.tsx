@@ -3,21 +3,98 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Separator } from "@/components/ui/separator";
 import { 
   User, 
   Bell, 
-  Shield, 
-  Palette,
   Save,
-  Mail,
-  Link
+  Link,
+  Copy,
+  CheckCircle2
 } from "lucide-react";
+import { useEffect, useState } from "react";
 
 export default function Settings() {
+
+  // -------- PROFILE STATE ----------
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [title, setTitle] = useState("");
+  const [location, setLocation] = useState("");
+  const [bio, setBio] = useState("");
+
+  const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+
+  // ---------- LOAD PROFILE ----------
+  useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        const res = await fetch("http://127.0.0.1:8000/profile");
+        const data = await res.json();
+
+        setName(data.name || "");
+        setEmail(data.email || "");
+        setTitle(data.title || "");
+        setLocation(data.location || "");
+        setBio(data.bio || "");
+      } catch (err) {
+        console.error("Failed to load profile", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadProfile();
+  }, []);
+
+  // ---------- SAVE PROFILE ----------
+  const saveProfile = async () => {
+    try {
+      await fetch("http://127.0.0.1:8000/profile", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          name,
+          email,
+          title,
+          location,
+          bio
+        })
+      });
+
+      alert("Profile saved successfully!");
+    } catch (err) {
+      console.error(err);
+      alert("Error saving profile");
+    }
+  };
+
+  // ---------- PORTFOLIO LINK ----------
+  const portfolioLink =
+    name.trim() === ""
+      ? "http://localhost:5173/portfolio/demo-user"
+      : `http://localhost:5173/portfolio/${name.replaceAll(" ", "-").toLowerCase()}`;
+
+  const copyLink = () => {
+    navigator.clipboard.writeText(portfolioLink);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  if (loading) {
+    return (
+      <MainLayout>
+        <div className="p-8 text-lg">Loading profile...</div>
+      </MainLayout>
+    );
+  }
+
   return (
     <MainLayout>
       <div className="p-8 max-w-4xl">
+
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-foreground tracking-tight">
@@ -29,7 +106,8 @@ export default function Settings() {
         </div>
 
         <div className="space-y-8">
-          {/* Profile Section */}
+
+          {/* PROFILE */}
           <div className="bento-card">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 rounded-lg bg-accent/10">
@@ -37,62 +115,58 @@ export default function Settings() {
               </div>
               <h2 className="text-lg font-semibold text-foreground">Profile</h2>
             </div>
-            
+
             <div className="grid grid-cols-2 gap-6">
               <div className="space-y-2">
-                <Label htmlFor="name">Full Name</Label>
-                <Input id="name" defaultValue="Alex Chen" />
+                <Label>Full Name</Label>
+                <Input value={name} onChange={(e)=>setName(e.target.value)} />
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" defaultValue="alex@example.com" />
+                <Label>Email</Label>
+                <Input type="email" value={email} onChange={(e)=>setEmail(e.target.value)} />
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="title">Professional Title</Label>
-                <Input id="title" defaultValue="Data Analyst & ML Enthusiast" />
+                <Label>Professional Title</Label>
+                <Input value={title} onChange={(e)=>setTitle(e.target.value)} />
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="location">Location</Label>
-                <Input id="location" defaultValue="San Francisco, CA" />
+                <Label>Location</Label>
+                <Input value={location} onChange={(e)=>setLocation(e.target.value)} />
               </div>
             </div>
 
             <div className="mt-6 space-y-2">
-              <Label htmlFor="bio">Bio</Label>
-              <textarea 
-                id="bio"
+              <Label>Bio</Label>
+              <textarea
                 className="w-full min-h-24 p-3 rounded-lg border bg-card text-foreground resize-none focus:outline-none focus:ring-2 focus:ring-ring"
-                defaultValue="Passionate about turning data into actionable insights."
+                value={bio}
+                onChange={(e)=>setBio(e.target.value)}
               />
             </div>
           </div>
 
-          {/* Portfolio URL */}
+          {/* PORTFOLIO URL */}
           <div className="bento-card">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 rounded-lg bg-accent/10">
                 <Link className="w-5 h-5 text-accent" />
               </div>
-              <h2 className="text-lg font-semibold text-foreground">Portfolio URL</h2>
+              <h2 className="text-lg font-semibold text-foreground">Portfolio Link</h2>
             </div>
-            
-            <div className="flex items-center gap-4">
-              <div className="flex-1">
-                <div className="flex items-center">
-                  <span className="px-3 py-2 bg-secondary rounded-l-lg text-muted-foreground text-sm">
-                    skillarc.dev/
-                  </span>
-                  <Input 
-                    defaultValue="alex-chen" 
-                    className="rounded-l-none"
-                  />
-                </div>
-              </div>
-              <Button variant="outline">Check Availability</Button>
+
+            <div className="flex items-center gap-3">
+              <Input readOnly value={portfolioLink} />
+              <Button variant="outline" onClick={copyLink} className="gap-2">
+                {copied ? <CheckCircle2 className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+                {copied ? "Copied" : "Copy"}
+              </Button>
             </div>
           </div>
 
-          {/* Notifications */}
+          {/* NOTIFICATIONS (visual only) 
           <div className="bento-card">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 rounded-lg bg-accent/10">
@@ -100,66 +174,30 @@ export default function Settings() {
               </div>
               <h2 className="text-lg font-semibold text-foreground">Notifications</h2>
             </div>
-            
-            <div className="space-y-4">
-              {[
-                { id: "skill-verified", label: "Skill verified", desc: "When a skill extraction is confirmed" },
-                { id: "new-recs", label: "New recommendations", desc: "Personalized course suggestions" },
-                { id: "portfolio-views", label: "Portfolio views", desc: "When someone views your portfolio" },
-                { id: "weekly-digest", label: "Weekly digest", desc: "Summary of your learning progress" },
-              ].map((item) => (
-                <div key={item.id} className="flex items-center justify-between py-2">
-                  <div>
-                    <p className="font-medium text-foreground">{item.label}</p>
-                    <p className="text-sm text-muted-foreground">{item.desc}</p>
-                  </div>
-                  <Switch defaultChecked />
-                </div>
-              ))}
-            </div>
-          </div>
 
-          {/* Privacy */}
-          <div className="bento-card">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 rounded-lg bg-accent/10">
-                <Shield className="w-5 h-5 text-accent" />
-              </div>
-              <h2 className="text-lg font-semibold text-foreground">Privacy</h2>
-            </div>
-            
             <div className="space-y-4">
               <div className="flex items-center justify-between py-2">
-                <div>
-                  <p className="font-medium text-foreground">Public Portfolio</p>
-                  <p className="text-sm text-muted-foreground">Allow anyone with the link to view your portfolio</p>
-                </div>
+                <p className="font-medium text-foreground">Skill verified</p>
                 <Switch defaultChecked />
               </div>
               <div className="flex items-center justify-between py-2">
-                <div>
-                  <p className="font-medium text-foreground">Show Email</p>
-                  <p className="text-sm text-muted-foreground">Display your email on your public portfolio</p>
-                </div>
-                <Switch />
-              </div>
-              <div className="flex items-center justify-between py-2">
-                <div>
-                  <p className="font-medium text-foreground">Searchable Profile</p>
-                  <p className="text-sm text-muted-foreground">Allow recruiters to find you through search</p>
-                </div>
+                <p className="font-medium text-foreground">Weekly digest</p>
                 <Switch defaultChecked />
               </div>
             </div>
-          </div>
+          </div>*/}
 
-          {/* Save Button */}
+          {/* SAVE BUTTON */}
           <div className="flex justify-end">
-            <Button className="bg-gradient-accent text-accent-foreground hover:opacity-90 gap-2">
+            <Button
+              onClick={saveProfile}
+              className="bg-gradient-accent text-accent-foreground hover:opacity-90 gap-2"
+            >
               <Save className="w-4 h-4" />
               Save Changes
             </Button>
           </div>
+
         </div>
       </div>
     </MainLayout>
