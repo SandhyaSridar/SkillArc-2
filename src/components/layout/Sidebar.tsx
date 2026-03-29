@@ -5,6 +5,7 @@ import {
   Target, 
   User, 
   GraduationCap,
+  BriefcaseBusiness,
   Settings,
   ChevronLeft,
   ChevronRight
@@ -17,6 +18,7 @@ const navItems = [
   { icon: LayoutDashboard, label: "Dashboard", path: "/" },
   { icon: FlaskConical, label: "Skill Lab", path: "/lab" },
   { icon: Target, label: "Career Compass", path: "/compass" },
+  { icon: BriefcaseBusiness, label: "Role Skills", path: "/role-skills" },
   { icon: User, label: "Portfolio", path: "/portfolio" },
   { icon: GraduationCap, label: "University", path: "/university" },
 ];

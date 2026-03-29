@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { apiUrl } from "@/lib/api";
 
 export default function Portfolio() {
 
@@ -22,7 +23,7 @@ export default function Portfolio() {
 
   // FETCH DATA WHEN PAGE LOADS
   useEffect(() => {
-    fetch("http://127.0.0.1:8000/portfolio")
+    fetch(apiUrl("/portfolio"))
       .then(res => res.json())
       .then(data => {
         setPortfolio(data);
@@ -39,7 +40,7 @@ export default function Portfolio() {
   }
 
   const copyLink = () => {
-    navigator.clipboard.writeText(`http://localhost:5173/portfolio`);
+    navigator.clipboard.writeText(`${window.location.origin}/portfolio`);
     setCopied(true);
     toast.success("Portfolio link copied!");
     setTimeout(() => setCopied(false), 2000);

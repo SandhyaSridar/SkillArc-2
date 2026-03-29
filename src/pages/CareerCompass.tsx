@@ -1,5 +1,6 @@
 import { MainLayout } from "@/components/layout/MainLayout";
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   RadarChart, PolarGrid, PolarAngleAxis,
   Radar, ResponsiveContainer,
@@ -12,8 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Target, TrendingUp, BookOpen, ArrowRight, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-const API = "http://localhost:8000";
+import { apiUrl } from "@/lib/api";
 
 interface Role {
   id: number;
@@ -39,6 +39,7 @@ function calculateGaps(data: SkillData[]): GapAnalysis[] {
 }
 
 export default function CareerCompass() {
+  const navigate = useNavigate();
   const [roles, setRoles]               = useState<Role[]>([]);
   const [selectedRole, setSelectedRole] = useState<string>("");
   const [skillData, setSkillData]       = useState<SkillData[]>([]);
@@ -47,7 +48,7 @@ export default function CareerCompass() {
 
   // ── Fetch all roles on mount ─────────────────────────────────────────
   useEffect(() => {
-    fetch(`${API}/roles`)
+    fetch(apiUrl("/roles"))
       .then(r => r.json())
       .then(data => {
         setRoles(data.roles || []);
@@ -63,7 +64,7 @@ export default function CareerCompass() {
   useEffect(() => {
     if (!selectedRole) return;
     setLoading(true);
-    fetch(`${API}/role-skills/${selectedRole}`)
+    fetch(apiUrl(`/role-skills/${selectedRole}`))
       .then(r => r.json())
       .then(data => setSkillData(data.skills || []))
       .catch(console.error)
@@ -236,6 +237,13 @@ export default function CareerCompass() {
                     <Button variant="outline" size="sm" className="w-full gap-2">
                       Find {gaps[0].skill} Courses
                       <ArrowRight className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="w-full"
+                      onClick={() => navigate("/role-skills")}
+                    >
+                      Request Missing Skill in Portal
                     </Button>
                   </div>
                 ) : (

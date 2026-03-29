@@ -7,6 +7,24 @@ import { Award, Lightbulb, Sparkles, Zap, CheckCircle, Code2 } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useNavigate } from "react-router-dom";
+import { apiUrl, getApiErrorMessage } from "@/lib/api";
+
+async function fetchJson(path: string) {
+  const response = await fetch(apiUrl(path));
+  let data: any = null;
+
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
+
+  if (!response.ok) {
+    throw new Error(data?.message || `Request failed for ${path} with status ${response.status}`);
+  }
+
+  return data;
+}
 
 
 export default function Dashboard() {
@@ -14,35 +32,55 @@ export default function Dashboard() {
   const [skills, setSkills] = useState<any[]>([]);
   const [breakdown, setBreakdown] = useState<any[]>([]);
   const [recent, setRecent] = useState<any[]>([]);
-
-
-
-  const API_BASE = "http://127.0.0.1:8000";
+  const [loading, setLoading] = useState(true);
+  const [apiWarning, setApiWarning] = useState("");
 
   const navigate = useNavigate();
 
   useEffect(() => {
-    fetch(`${API_BASE}/dashboard`)
-      .then(res => res.json())
-      .then(data => {
-        setStats(data);
-        setRecent(data.recent_certificates || []);
-      })
-      .catch(err => console.error("Stats fetch error:", err));
+    const fetchDashboard = async () => {
+      setLoading(true);
+      setApiWarning("");
 
-    fetch(`${API_BASE}/user-skills`)
-      .then(res => res.json())
-      .then(data => setSkills(data.skills || []))
-      .catch(err => console.error("Skills fetch error:", err));
+      const [statsResult, skillsResult, overviewResult] = await Promise.allSettled([
+        fetchJson("/dashboard"),
+        fetchJson("/user-skills"),
+        fetchJson("/skill-overview"),
+      ]);
 
-    fetch(`${API_BASE}/skill-overview`)
-      .then(res => res.json())
-      .then(data => setBreakdown(data.breakdown || []))
-      .catch(err => console.error("Overview fetch error:", err));
+      if (statsResult.status === "fulfilled") {
+        setStats(statsResult.value);
+        setRecent(statsResult.value.recent_certificates || []);
+      } else {
+        console.error("Stats fetch error:", statsResult.reason);
+        setStats({ total_certificates: 0, verified_skills: 0, recent_certificates: [] });
+        setRecent([]);
+        setApiWarning(getApiErrorMessage(statsResult.reason));
+      }
+
+      if (skillsResult.status === "fulfilled") {
+        setSkills(skillsResult.value.skills || []);
+      } else {
+        console.error("Skills fetch error:", skillsResult.reason);
+        setSkills([]);
+      }
+
+      if (overviewResult.status === "fulfilled") {
+        setBreakdown(overviewResult.value.breakdown || []);
+      } else {
+        console.error("Overview fetch error:", overviewResult.reason);
+        setBreakdown([]);
+      }
+
+      setLoading(false);
+    };
+
+    fetchDashboard();
   }, []);
 
-  // Prevent crash if stats are still loading
-  if (!stats) return <div className="h-screen flex items-center justify-center bg-slate-50 text-slate-500 font-medium">Initializing Portfolio...</div>;
+  if (loading && !stats) {
+    return <div className="h-screen flex items-center justify-center bg-slate-50 text-slate-500 font-medium">Initializing Portfolio...</div>;
+  }
 
   return (
     <MainLayout>
@@ -52,6 +90,7 @@ export default function Dashboard() {
           <div>
             <h1 className="text-4xl font-black text-slate-900 tracking-tight">SkillArc Portfolio</h1>
             <p className="text-slate-500 text-lg">Verified skill mapping from your certificates.</p>
+            {apiWarning ? <p className="text-amber-600 text-sm mt-2">{apiWarning}</p> : null}
           </div>
           <Button 
             onClick={() => navigate("/lab")}

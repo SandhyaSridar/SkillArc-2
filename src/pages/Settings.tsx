@@ -12,6 +12,7 @@ import {
   CheckCircle2
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { apiUrl } from "@/lib/api";
 
 export default function Settings() {
 
@@ -29,7 +30,7 @@ export default function Settings() {
   useEffect(() => {
     const loadProfile = async () => {
       try {
-        const res = await fetch("http://127.0.0.1:8000/profile");
+        const res = await fetch(apiUrl("/profile"));
         const data = await res.json();
 
         setName(data.name || "");
@@ -50,7 +51,7 @@ export default function Settings() {
   // ---------- SAVE PROFILE ----------
   const saveProfile = async () => {
     try {
-      await fetch("http://127.0.0.1:8000/profile", {
+      await fetch(apiUrl("/profile"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
@@ -74,8 +75,8 @@ export default function Settings() {
   // ---------- PORTFOLIO LINK ----------
   const portfolioLink =
     name.trim() === ""
-      ? "http://localhost:5173/portfolio/demo-user"
-      : `http://localhost:5173/portfolio/${name.replaceAll(" ", "-").toLowerCase()}`;
+      ? `${window.location.origin}/portfolio/demo-user`
+      : `${window.location.origin}/portfolio/${name.replaceAll(" ", "-").toLowerCase()}`;
 
   const copyLink = () => {
     navigator.clipboard.writeText(portfolioLink);

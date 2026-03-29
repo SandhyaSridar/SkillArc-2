@@ -15,7 +15,10 @@ Strategy:
 """
 
 import io
+import json
+import os
 import re
+from urllib import error, request
 import pdfplumber
 import pytesseract
 from pdf2image import convert_from_bytes
@@ -382,6 +385,115 @@ def scan_for_skills(text: str) -> list:
     return list(found.values())
 
 
+def normalize_skill_name(skill_name: str) -> str:
+    return re.sub(r"\s+", " ", (skill_name or "").strip())
+
+
+def build_gemini_skill_prompt(certificate_text: str, filename: str) -> str:
+    return f"""
+You extract technical skills from course completion certificates.
+Return only a JSON array of strings. No markdown. No explanation.
+
+Rules:
+- Focus on technical skills, tools, frameworks, platforms, and domain capabilities.
+- Normalize synonyms to the broader employability skill when appropriate.
+- Example: Pandas + NumPy can imply Data Analysis.
+- Deduplicate.
+- Keep the list concise and job-relevant.
+
+Filename: {filename}
+Certificate text:
+{certificate_text[:12000]}
+""".strip()
+
+
+def _semantic_enrichment(skills: list[dict]) -> list[dict]:
+    seen = {skill["skill_name"].lower() for skill in skills}
+
+    def add(skill_name: str, category: str) -> None:
+        key = skill_name.lower()
+        if key not in seen:
+            skills.append({"skill_name": skill_name, "category": category})
+            seen.add(key)
+
+    if {"pandas", "numpy"}.intersection(seen):
+        add("Data Analysis", "Data Science & ML")
+    if {"react", "typescript", "javascript"}.intersection(seen):
+        add("Frontend Development", "Web Development")
+    if {"docker", "kubernetes", "jenkins"}.intersection(seen):
+        add("DevOps", "Cloud & DevOps")
+
+    return skills
+
+
+def extract_skills_with_gemini(certificate_text: str, filename: str) -> list[dict]:
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key or not certificate_text.strip():
+        return []
+
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {
+                        "text": build_gemini_skill_prompt(certificate_text, filename),
+                    }
+                ]
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0.1,
+            "responseMimeType": "application/json",
+        },
+    }
+
+    req = request.Request(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "X-goog-api-key": api_key,
+        },
+        method="POST",
+    )
+
+    try:
+        with request.urlopen(req, timeout=25) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except (error.URLError, TimeoutError, ValueError):
+        return []
+
+    raw_text = ""
+    for candidate in body.get("candidates", []):
+        content = candidate.get("content", {})
+        for part in content.get("parts", []):
+            if isinstance(part, dict) and isinstance(part.get("text"), str):
+                raw_text = part["text"]
+                break
+        if raw_text:
+            break
+
+    if not raw_text:
+        return []
+
+    try:
+        parsed = json.loads(raw_text)
+    except json.JSONDecodeError:
+        return []
+
+    if not isinstance(parsed, list):
+        return []
+
+    results = []
+    for item in parsed:
+        skill_name = normalize_skill_name(item if isinstance(item, str) else str(item))
+        if not skill_name:
+            continue
+        results.append({"skill_name": skill_name, "category": "Technical"})
+
+    return _semantic_enrichment(results)
+
+
 # ─────────────────────────────────────────────────────────────────────────
 # MAIN PIPELINE
 # ─────────────────────────────────────────────────────────────────────────
@@ -399,6 +511,11 @@ def detect_skills_from_pdf(file_bytes: bytes, filename: str) -> list:
     raw_text = extract_text_from_pdf(file_bytes)
     print(f"[skill_extractor] Extracted {len(raw_text)} chars from '{filename}'")
     print(f"[skill_extractor] Preview: {raw_text[:250]!r}")
+
+    gemini_skills = extract_skills_with_gemini(raw_text, filename)
+    if gemini_skills:
+        print(f"[skill_extractor] Gemini skills: {[s['skill_name'] for s in gemini_skills]}")
+        return gemini_skills
 
     scan_text = raw_text
 
